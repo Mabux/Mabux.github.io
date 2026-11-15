@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>NAS Reader</title>
+  <meta name="theme-color" content="#2bb24c">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/static/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/static/icon.svg">
+  <link rel="stylesheet" href="/static/style.css">
+  <script>
+    try { const t = localStorage.getItem("theme"); if (t) document.documentElement.dataset.theme = t; } catch (e) {}
+  </script>
+</head>
+<body>
+<div class="app" id="app">
+  <aside class="sidebar" id="sidebar">
+    <div class="brand">
+      <img src="/static/icon.svg" alt="" width="28" height="28">
+      <span>NAS Reader</span>
+    </div>
+    <button class="btn primary add-btn" id="addFeedBtn" type="button">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg> Feed hinzufügen
+    </button>
+    <nav class="nav" id="nav" aria-label="Navigation">
+      <a class="nav-item" data-sel="today" href="#today">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+        <span class="label">Heute</span><span class="count" data-count="today"></span>
+      </a>
+      <a class="nav-item" data-sel="all" href="#all">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+        <span class="label">Alle Artikel</span><span class="count" data-count="all"></span>
+      </a>
+      <a class="nav-item" data-sel="starred" href="#starred">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4z"/></svg>
+        <span class="label">Später lesen</span><span class="count muted" data-count="starred"></span>
+      </a>
+      <div class="nav-heading">Feeds</div>
+      <div id="feedTree"></div>
+    </nav>
+    <div class="sidebar-footer">
+      <button class="icon-btn" id="settingsBtn" type="button" title="Einstellungen">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+      </button>
+      <button class="icon-btn" id="themeBtn" type="button" title="Hell/Dunkel umschalten">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+      </button>
+      <button class="icon-btn" id="helpBtn" type="button" title="Tastaturkürzel (?)">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M8 14h8"/></svg>
+      </button>
+    </div>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+
+  <main class="main" id="main">
+    <header class="toolbar">
+      <button class="icon-btn menu-btn" id="menuBtn" type="button" title="Menü" aria-label="Menü">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+      </button>
+      <div class="title-wrap">
+        <h1 id="viewTitle">Heute</h1>
+        <div class="subtitle" id="viewSubtitle"></div>
+      </div>
+      <div class="search">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <input id="searchInput" type="search" placeholder="Suchen" aria-label="Artikel durchsuchen">
+      </div>
+      <div class="segmented" role="group" aria-label="Filter">
+        <button type="button" data-view="unread">Ungelesen</button>
+        <button type="button" data-view="all">Alle</button>
+      </div>
+      <div class="toolbar-actions">
+        <button class="icon-btn" id="layoutBtn" type="button" title="Ansicht wechseln (Liste / Magazin / Karten)">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="7" height="7" rx="1"/><rect x="14" y="4" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+        </button>
+        <button class="icon-btn" id="orderBtn" type="button" title="Sortierung: neueste zuerst">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16M3 16l4 4 4-4M17 20V4M13 8l4-4 4 4"/></svg>
+        </button>
+        <button class="icon-btn" id="refreshBtn" type="button" title="Aktualisieren (r)">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.6-6.4L21 8"/><path d="M21 3v5h-5"/></svg>
+        </button>
+        <button class="icon-btn" id="markAllBtn" type="button" title="Alle als gelesen markieren (Shift+A)">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m2 13 4 4L16 7M10 15l2 2L22 7"/></svg>
+        </button>
+        <button class="icon-btn" id="feedSettingsBtn" type="button" title="Feed bearbeiten" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 1 1 3 3L7 19l-4 1 1-4z"/></svg>
+        </button>
+      </div>
+    </header>
+    <div class="feed-error" id="feedError" hidden></div>
+    <section class="entries" id="entries" aria-live="polite"></section>
+  </main>
+
+  <article class="reader" id="reader" aria-hidden="true" tabindex="-1">
+    <div class="reader-bar">
+      <button class="icon-btn" id="readerClose" type="button" title="Schließen (Esc)">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+      </button>
+      <div class="reader-nav">
+        <button class="icon-btn" id="readerPrev" type="button" title="Vorheriger Artikel (k)">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m18 15-6-6-6 6"/></svg>
+        </button>
+        <button class="icon-btn" id="readerNext" type="button" title="Nächster Artikel (j)">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+        </button>
+      </div>
+      <span class="spacer"></span>
+      <button class="icon-btn" id="readerStar" type="button" title="Später lesen (s)">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4z"/></svg>
+      </button>
+      <button class="icon-btn" id="readerUnread" type="button" title="Als ungelesen markieren (m)">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="5"/></svg>
+      </button>
+      <a class="btn" id="readerOpen" target="_blank" rel="noopener noreferrer">Original öffnen ↗</a>
+    </div>
+    <div class="reader-scroll" id="readerScroll">
+      <div class="reader-content">
+        <div class="reader-meta" id="readerMeta"></div>
+        <h1 id="readerTitle"></h1>
+        <div class="reader-byline" id="readerByline"></div>
+        <div class="article-body" id="readerBody"></div>
+        <div class="reader-end">
+          <a class="btn primary" id="readerOpen2" target="_blank" rel="noopener noreferrer">Ganzen Artikel auf der Website lesen ↗</a>
+        </div>
+      </div>
+    </div>
+  </article>
+</div>
+
+<!-- Add feed -->
+<dialog id="addDialog" class="dialog">
+  <form method="dialog" id="addForm">
+    <h2>Feed hinzufügen</h2>
+    <p class="hint">Gib die Adresse einer Website oder direkt eines RSS-/Atom-Feeds ein. Der Feed wird automatisch gefunden.</p>
+    <label>Adresse
+      <input name="url" type="text" inputmode="url" placeholder="z. B. heise.de oder https://example.com/feed.xml" required autocomplete="off">
+    </label>
+    <label>Kategorie
+      <input name="category" type="text" list="categoryList" placeholder="optional, z. B. Technik" autocomplete="off">
+    </label>
+    <div class="form-error" hidden></div>
+    <div class="dialog-actions">
+      <button type="button" class="btn" value="cancel" data-close>Abbrechen</button>
+      <button type="submit" class="btn primary" value="ok">Abonnieren</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Edit feed -->
+<dialog id="feedDialog" class="dialog">
+  <form method="dialog" id="feedForm">
+    <h2>Feed bearbeiten</h2>
+    <label>Name<input name="title" type="text" required></label>
+    <label>Kategorie<input name="category" type="text" list="categoryList" placeholder="keine" autocomplete="off"></label>
+    <p class="hint mono" id="feedUrl"></p>
+    <div class="dialog-actions">
+      <button type="button" class="btn danger" id="unsubscribeBtn">Abo beenden</button>
+      <span class="spacer"></span>
+      <button type="button" class="btn" data-close>Abbrechen</button>
+      <button type="submit" class="btn primary">Speichern</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Edit category -->
+<dialog id="categoryDialog" class="dialog">
+  <form method="dialog" id="categoryForm">
+    <h2>Kategorie bearbeiten</h2>
+    <label>Name<input name="name" type="text" required></label>
+    <p class="hint">Beim Löschen bleiben die Feeds erhalten und landen unter „Ohne Kategorie“.</p>
+    <div class="dialog-actions">
+      <button type="button" class="btn danger" id="deleteCategoryBtn">Löschen</button>
+      <span class="spacer"></span>
+      <button type="button" class="btn" data-close>Abbrechen</button>
+      <button type="submit" class="btn primary">Speichern</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Settings -->
+<dialog id="settingsDialog" class="dialog">
+  <form method="dialog">
+    <h2>Einstellungen</h2>
+    <fieldset>
+      <legend>Lesen</legend>
+      <label class="check"><input type="checkbox" id="optMarkOnScroll"> Beim Scrollen als gelesen markieren</label>
+      <label class="check"><input type="checkbox" id="optHideEmpty"> Feeds ohne ungelesene Artikel ausblenden</label>
+    </fieldset>
+    <fieldset>
+      <legend>Abonnements (OPML)</legend>
+      <p class="hint">Exportiere deine Abos aus Feedly oder einem anderen Reader als OPML und importiere sie hier.</p>
+      <div class="row">
+        <label class="btn file-btn">OPML importieren<input type="file" id="opmlInput" accept=".opml,.xml,text/xml,text/x-opml" hidden></label>
+        <a class="btn" href="/api/opml" download>OPML exportieren</a>
+      </div>
+    </fieldset>
+    <div class="dialog-actions">
+      <button type="submit" class="btn primary">Fertig</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Help -->
+<dialog id="helpDialog" class="dialog">
+  <form method="dialog">
+    <h2>Tastaturkürzel</h2>
+    <dl class="keys">
+      <dt><kbd>j</kbd> / <kbd>k</kbd></dt><dd>Nächster / vorheriger Artikel</dd>
+      <dt><kbd>n</kbd> / <kbd>p</kbd></dt><dd>Auswahl bewegen, ohne zu öffnen</dd>
+      <dt><kbd>o</kbd> / <kbd>Enter</kbd></dt><dd>Ausgewählten Artikel öffnen</dd>
+      <dt><kbd>v</kbd></dt><dd>Original im neuen Tab öffnen</dd>
+      <dt><kbd>s</kbd></dt><dd>Später lesen an/aus</dd>
+      <dt><kbd>m</kbd></dt><dd>Gelesen / ungelesen umschalten</dd>
+      <dt><kbd>Shift</kbd>+<kbd>A</kbd></dt><dd>Alle als gelesen markieren</dd>
+      <dt><kbd>r</kbd></dt><dd>Aktualisieren</dd>
+      <dt><kbd>/</kbd></dt><dd>Suchen</dd>
+      <dt><kbd>g</kbd> <kbd>t</kbd> / <kbd>g</kbd> <kbd>a</kbd> / <kbd>g</kbd> <kbd>s</kbd></dt><dd>Heute / Alle / Später lesen</dd>
+      <dt><kbd>Esc</kbd></dt><dd>Artikel schließen</dd>
+    </dl>
+    <div class="dialog-actions"><button type="submit" class="btn primary">Schließen</button></div>
+  </form>
+</dialog>
+
+<datalist id="categoryList"></datalist>
+<div class="toast" id="toast" role="status" hidden></div>
+<script src="/static/app.js" type="module"></script>
+</body>
+</html>

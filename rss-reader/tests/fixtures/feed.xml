@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:media="http://search.yahoo.com/mrss/">
+<channel>
+  <title>Testblog</title>
+  <link>http://HOST/</link>
+  <description>Ein Testfeed</description>
+  <item>
+    <title>Erster Artikel</title>
+    <link>http://HOST/1</link>
+    <guid>post-1</guid>
+    <pubDate>Mon, 09 Nov 2026 10:00:00 GMT</pubDate>
+    <description><![CDATA[<p>Hallo <b>Welt</b></p><script>alert(1)</script><img src="/img/a.jpg" onerror="x()">]]></description>
+  </item>
+  <item>
+    <title>Zweiter Artikel über Python</title>
+    <link>http://HOST/2</link>
+    <guid>post-2</guid>
+    <pubDate>Tue, 10 Nov 2026 10:00:00 GMT</pubDate>
+    <media:thumbnail url="http://HOST/img/thumb.jpg"/>
+    <description>Text zwei</description>
+  </item>
+</channel>
+</rss>

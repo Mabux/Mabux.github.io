@@ -53,3 +53,7 @@ plugins:
 #   - vendor/cache/
 #   - vendor/gems/
 #   - vendor/ruby/
+
+# Self-hosted RSS reader (runs on the NAS, not on GitHub Pages)
+exclude:
+  - rss-reader/

@@ -1,0 +1,16 @@
+services:
+  reader:
+    build: .
+    image: nas-reader:latest
+    container_name: nas-reader
+    restart: unless-stopped
+    ports:
+      - "8085:8080"            # links: Port auf dem NAS, rechts: Port im Container
+    environment:
+      TZ: Europe/Berlin
+      READER_USER: admin
+      READER_PASSWORD: "bitte-aendern"   # leer lassen = ohne Passwort (nur im Heimnetz!)
+      REFRESH_INTERVAL_MINUTES: 30
+      RETENTION_DAYS: 90
+    volumes:
+      - ./data:/data
