@@ -150,16 +150,25 @@ def looks_like_feed(parsed) -> bool:
 
 # --------------------------------------------------------------------------- discovery
 
+_FEEDISH_RE = re.compile(r"(rss|atom|feed)[^/]*\.(xml|rss|atom)$|/(rss|feed|atom)/?$|[?&]feed=|\.rss$", re.I)
+
+
 class _LinkFinder(HTMLParser):
     def __init__(self):
         super().__init__()
         self.feeds: list[tuple[str, str]] = []
         self.icons: list[str] = []
+        self.anchors: list[str] = []
 
     def handle_starttag(self, tag, attrs):
+        a = {k.lower(): (v or "") for k, v in attrs}
+        if tag == "a":
+            href = a.get("href", "")
+            if _FEEDISH_RE.search(href) and len(self.anchors) < 20:
+                self.anchors.append(href)
+            return
         if tag != "link":
             return
-        a = {k.lower(): (v or "") for k, v in attrs}
         rel = a.get("rel", "").lower().split()
         typ = a.get("type", "").lower()
         if "alternate" in rel and any(t in typ for t in ("rss", "atom", "feed+json", "rdf")) and a.get("href"):
@@ -176,6 +185,7 @@ def find_links(page: str, base: str) -> _LinkFinder:
         pass
     finder.feeds = [(urljoin(base, h), t) for h, t in finder.feeds]
     finder.icons = [urljoin(base, h) for h in finder.icons]
+    finder.anchors = [urljoin(base, h) for h in finder.anchors]
     return finder
 
 
@@ -193,9 +203,15 @@ async def discover(url: str) -> tuple[str, object]:
         parsed = await asyncio.to_thread(feedparser.parse, r.content, response_headers={"content-location": str(r.url)})
         if looks_like_feed(parsed):
             return str(r.url), parsed
-        candidates = [h for h, _ in find_links(r.text, str(r.url)).feeds]
+        links = find_links(r.text, str(r.url))
+        candidates = [h for h, _ in links.feeds]
         base = f"{r.url.scheme}://{r.url.host}"
-        candidates += [urljoin(base, p) for p in ("/feed", "/rss", "/feed.xml", "/rss.xml", "/atom.xml", "/index.xml")]
+        name = r.url.host.removeprefix("www.").split(".")[0]
+        candidates += [urljoin(base, p) for p in ("/feed", "/rss", "/feed.xml", "/rss.xml", "/atom.xml", "/index.xml",
+                                                   f"/rss/{name}-atom.xml", f"/rss/{name}.rdf")]
+        # links in the page body that look like feeds (e.g. heise.de only links its feeds this way)
+        same_site = [h for h in links.anchors if urlparse(h).netloc.endswith(r.url.host.removeprefix("www."))]
+        candidates += same_site[:10]
         seen = set()
         for cand in candidates:
             if cand in seen:

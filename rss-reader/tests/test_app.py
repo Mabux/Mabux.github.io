@@ -142,3 +142,9 @@ def test_basic_auth(tmp_path, monkeypatch):
         assert c.get("/healthz").status_code == 200
         assert c.get("/api/feeds", auth=("admin", "geheim")).status_code == 200
         assert c.get("/api/feeds", auth=("admin", "falsch")).status_code == 401
+
+
+def test_find_links_picks_up_feed_anchors():
+    from app.feeds import find_links
+    page = '<a href="/rss/heise-atom.xml">RSS</a><a href="/news/artikel.html">Artikel</a>'
+    assert find_links(page, "https://www.heise.de/").anchors == ["https://www.heise.de/rss/heise-atom.xml"]
