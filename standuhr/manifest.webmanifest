@@ -1,0 +1,11 @@
+{
+  "name": "Großvater-Standuhr",
+  "short_name": "Standuhr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "portrait",
+  "background_color": "#140c07",
+  "theme_color": "#140c07",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

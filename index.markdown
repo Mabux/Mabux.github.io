@@ -4,3 +4,5 @@
 
 layout: home
 ---
+
+[Großvater-Standuhr](/standuhr/) – Pendel, Tick-Tack und Stundenschlag.
