@@ -1,0 +1,788 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Großvater-Standuhr</title>
+<meta name="description" content="Eine alte Pendel-Standuhr mit langsamem Tick-Tack und Stundenschlag.">
+<meta name="theme-color" content="#140c07">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Standuhr">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg-1: #241509;
+    --bg-2: #0d0704;
+    --ink: #f1e4c8;
+    --ink-dim: #bfa985;
+    --brass: #d4ad5f;
+    --panel: rgba(28, 17, 9, 0.92);
+    --line: rgba(212, 173, 95, 0.28);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    background:
+      radial-gradient(ellipse 70% 55% at 50% 38%, #3a2412 0%, var(--bg-1) 40%, var(--bg-2) 100%);
+    background-color: var(--bg-2);
+    color: var(--ink);
+    font-family: "Cormorant Garamond", Georgia, "Times New Roman", serif;
+    overflow: hidden;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+  }
+  /* Tapete: feine Streifen */
+  body::before {
+    content: ""; position: fixed; inset: 0; pointer-events: none;
+    background: repeating-linear-gradient(90deg, rgba(255,220,160,0.025) 0 2px, transparent 2px 26px);
+  }
+  /* Dielenboden */
+  body::after {
+    content: ""; position: fixed; left: 0; right: 0; bottom: 0; height: 9vh; pointer-events: none;
+    background: linear-gradient(180deg, rgba(0,0,0,0.55), rgba(40,22,10,0.9));
+    border-top: 1px solid rgba(255,210,150,0.06);
+  }
+
+  .stage {
+    position: fixed; inset: 0;
+    display: flex; align-items: flex-end; justify-content: center;
+    padding: 2vh 16px 3.5vh;
+  }
+  .clock {
+    position: relative; z-index: 1;
+    height: min(94.5vh, calc((100vw - 32px) * 1130 / 400));
+    aspect-ratio: 400 / 1130;
+    filter: drop-shadow(0 30px 40px rgba(0,0,0,0.7));
+  }
+  .clock > svg, .clock > .window {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+  }
+  .clock > svg { overflow: visible; }
+  .window {
+    /* Ausschnitt des Pendelfensters (x 118–282, y 438–880 im viewBox 0 -30 400 1130) */
+    left: 29.5% !important; top: 41.416% !important;
+    width: 41% !important; height: 39.115% !important;
+    overflow: hidden;
+    border-top-left-radius: 50% 18.55%;
+    border-top-right-radius: 50% 18.55%;
+  }
+  #pendulum {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+    transform-origin: 50% -10.86%;
+    will-change: transform;
+    overflow: visible;
+  }
+  .front { pointer-events: none; }
+
+  /* Start-Hinweis */
+  .start {
+    position: fixed; inset: 0; z-index: 10;
+    display: flex; align-items: center; justify-content: center;
+    background: rgba(8, 4, 2, 0.55);
+    backdrop-filter: blur(2px);
+    cursor: pointer;
+    transition: opacity .8s ease;
+  }
+  .start.hidden { opacity: 0; pointer-events: none; }
+  .start-card {
+    text-align: center; padding: 28px 32px; max-width: 340px;
+    background: var(--panel); border: 1px solid var(--line); border-radius: 14px;
+    box-shadow: 0 20px 60px rgba(0,0,0,.6);
+  }
+  .start-card h1 { margin: 0 0 6px; font-weight: 600; font-size: 30px; letter-spacing: .02em; }
+  .start-card p { margin: 0 0 18px; color: var(--ink-dim); font-size: 18px; line-height: 1.35; }
+  .btn {
+    font: inherit; font-size: 19px; font-weight: 600; color: #1b1006;
+    background: linear-gradient(180deg, #f0cf86, #b98a3a);
+    border: 0; border-radius: 999px; padding: 10px 26px; cursor: pointer;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.5), 0 4px 14px rgba(0,0,0,.4);
+  }
+
+  /* Einstellungen */
+  .gear {
+    position: fixed; right: max(16px, env(safe-area-inset-right)); bottom: max(16px, env(safe-area-inset-bottom));
+    z-index: 5; width: 46px; height: 46px; border-radius: 50%;
+    background: var(--panel); border: 1px solid var(--line); color: var(--brass);
+    display: grid; place-items: center; cursor: pointer;
+    transition: opacity .6s;
+  }
+  .gear svg { width: 24px; height: 24px; }
+  .idle .gear { opacity: 0; }
+  .panel {
+    position: fixed; right: 16px; bottom: 72px; z-index: 6;
+    width: min(320px, calc(100vw - 32px));
+    background: var(--panel); border: 1px solid var(--line); border-radius: 14px;
+    padding: 14px 16px 16px; font-size: 18px;
+    box-shadow: 0 20px 50px rgba(0,0,0,.6);
+    transform-origin: bottom right;
+    transition: opacity .25s, transform .25s;
+  }
+  .panel[hidden] { display: block; opacity: 0; transform: scale(.96); pointer-events: none; }
+  .panel h2 { margin: 0 0 8px; font-size: 22px; font-weight: 600; }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 7px 0; border-top: 1px solid rgba(212,173,95,.12); }
+  .row:first-of-type { border-top: 0; }
+  .row small { display: block; color: var(--ink-dim); font-size: 14px; line-height: 1.2; }
+  .row input[type=range] { width: 130px; accent-color: var(--brass); }
+  .switch { position: relative; width: 44px; height: 26px; flex: none; }
+  .switch input { opacity: 0; width: 100%; height: 100%; margin: 0; position: absolute; cursor: pointer; z-index: 1; }
+  .switch span { position: absolute; inset: 0; border-radius: 13px; background: #4a3624; transition: background .2s; }
+  .switch span::after { content: ""; position: absolute; left: 3px; top: 3px; width: 20px; height: 20px; border-radius: 50%; background: #e9dcc0; transition: transform .2s; }
+  .switch input:checked + span { background: #b98a3a; }
+  .switch input:checked + span::after { transform: translateX(18px); }
+  .panel .actions { display: flex; gap: 8px; margin-top: 10px; }
+  .panel .actions button {
+    flex: 1; font: inherit; font-size: 16px; color: var(--ink); cursor: pointer;
+    background: rgba(212,173,95,.12); border: 1px solid var(--line); border-radius: 8px; padding: 8px 6px;
+  }
+  .time-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+</style>
+</head>
+<body>
+<div class="stage">
+  <div class="clock" id="clock" aria-hidden="true">
+
+    <!-- Ebene 1: Gehäuse und Zifferblatt (statisch) -->
+    <svg id="case" viewBox="0 -30 400 1130" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <linearGradient id="wood" x1="0" x2="1" y1="0" y2="0">
+          <stop offset="0" stop-color="#2a1207"/>
+          <stop offset=".18" stop-color="#5a2a12"/>
+          <stop offset=".45" stop-color="#7a3d1b"/>
+          <stop offset=".62" stop-color="#673216"/>
+          <stop offset=".85" stop-color="#4a210e"/>
+          <stop offset="1" stop-color="#220e05"/>
+        </linearGradient>
+        <linearGradient id="woodLight" x1="0" x2="1">
+          <stop offset="0" stop-color="#4b220e"/>
+          <stop offset=".4" stop-color="#8a4720"/>
+          <stop offset=".7" stop-color="#743a19"/>
+          <stop offset="1" stop-color="#3e1b0a"/>
+        </linearGradient>
+        <linearGradient id="woodV" x1="0" x2="0" y1="0" y2="1">
+          <stop offset="0" stop-color="#8b4a22"/>
+          <stop offset=".5" stop-color="#5a2a12"/>
+          <stop offset="1" stop-color="#2c1307"/>
+        </linearGradient>
+        <linearGradient id="brass" x1="0" x2="1">
+          <stop offset="0" stop-color="#7a5a22"/>
+          <stop offset=".35" stop-color="#f3d98f"/>
+          <stop offset=".55" stop-color="#c99a45"/>
+          <stop offset="1" stop-color="#6e4f1c"/>
+        </linearGradient>
+        <radialGradient id="brassBall" cx=".35" cy=".3" r=".75">
+          <stop offset="0" stop-color="#fff3c4"/>
+          <stop offset=".35" stop-color="#d9b25f"/>
+          <stop offset="1" stop-color="#5e4216"/>
+        </radialGradient>
+        <radialGradient id="dialPaint" cx=".5" cy=".55" r=".7">
+          <stop offset="0" stop-color="#f7efd9"/>
+          <stop offset=".75" stop-color="#eadcb8"/>
+          <stop offset="1" stop-color="#cdb98c"/>
+        </radialGradient>
+        <radialGradient id="sky" cx=".5" cy="1" r="1">
+          <stop offset="0" stop-color="#2a3d6b"/>
+          <stop offset="1" stop-color="#0f1a33"/>
+        </radialGradient>
+        <radialGradient id="interior" cx=".5" cy=".35" r=".8">
+          <stop offset="0" stop-color="#3a1d0c"/>
+          <stop offset=".7" stop-color="#1c0d05"/>
+          <stop offset="1" stop-color="#0c0502"/>
+        </radialGradient>
+        <filter id="grain" x="0" y="-30" width="400" height="1130" filterUnits="userSpaceOnUse">
+          <feTurbulence type="fractalNoise" baseFrequency="0.012 0.22" numOctaves="3" seed="11" result="n"/>
+          <feColorMatrix in="n" type="matrix"
+            values="0 0 0 0 0.08  0 0 0 0 0.03  0 0 0 0 0.01  1.9 0 0 0 -0.78" result="streaks"/>
+          <feComposite in="streaks" in2="SourceGraphic" operator="in" result="s"/>
+          <feMerge><feMergeNode in="SourceGraphic"/><feMergeNode in="s"/></feMerge>
+        </filter>
+        <filter id="soft" x="-20%" y="-20%" width="140%" height="140%">
+          <feGaussianBlur stdDeviation="3"/>
+        </filter>
+      </defs>
+
+      <!-- Holzgehäuse -->
+      <g filter="url(#grain)">
+        <!-- Füße -->
+        <path d="M66 1062 h52 v10 q-6 18 -26 22 q-20 -4 -26 -22 z" fill="url(#woodV)"/>
+        <path d="M282 1062 h52 v10 q-6 18 -26 22 q-20 -4 -26 -22 z" fill="url(#woodV)"/>
+        <!-- Sockel -->
+        <rect x="58" y="1040" width="284" height="26" rx="3" fill="url(#wood)"/>
+        <rect x="72" y="908" width="256" height="136" fill="url(#wood)"/>
+        <rect x="64" y="896" width="272" height="16" rx="3" fill="url(#woodLight)"/>
+        <rect x="98" y="934" width="204" height="84" rx="8" fill="url(#woodLight)" stroke="#1d0c04" stroke-width="2"/>
+        <rect x="108" y="944" width="184" height="64" rx="5" fill="none" stroke="rgba(255,200,140,.12)" stroke-width="1.5"/>
+        <!-- Rumpf -->
+        <rect x="86" y="412" width="228" height="490" fill="url(#wood)"/>
+        <rect x="102" y="428" width="196" height="466" rx="4" fill="url(#woodLight)" stroke="#1d0c04" stroke-width="2"/>
+        <!-- Gesims unter der Haube -->
+        <rect x="70" y="404" width="260" height="14" rx="2" fill="url(#woodV)"/>
+        <rect x="58" y="392" width="284" height="16" rx="3" fill="url(#woodLight)"/>
+        <!-- Haube -->
+        <rect x="50" y="92" width="300" height="304" fill="url(#wood)"/>
+        <!-- Krone -->
+        <path d="M38 104 L38 80 Q110 76 142 40 Q200 -22 258 40 Q290 76 362 80 L362 104 Z" fill="url(#woodLight)"/>
+        <path d="M60 86 Q118 80 148 50 Q200 -4 252 50 Q282 80 340 86" fill="none" stroke="#1d0c04" stroke-width="2" opacity=".7"/>
+        <rect x="34" y="98" width="332" height="14" rx="3" fill="url(#woodV)"/>
+      </g>
+
+      <!-- Messing-Akzente der Haube -->
+      <rect x="56" y="116" width="16" height="274" fill="url(#wood)"/>
+      <rect x="328" y="116" width="16" height="274" fill="url(#wood)"/>
+      <rect x="58" y="118" width="12" height="270" fill="url(#brass)" opacity=".35"/>
+      <rect x="330" y="118" width="12" height="270" fill="url(#brass)" opacity=".35"/>
+      <rect x="53" y="114" width="22" height="9" rx="2" fill="url(#brass)"/>
+      <rect x="53" y="382" width="22" height="9" rx="2" fill="url(#brass)"/>
+      <rect x="325" y="114" width="22" height="9" rx="2" fill="url(#brass)"/>
+      <rect x="325" y="382" width="22" height="9" rx="2" fill="url(#brass)"/>
+      <!-- Bekrönungen -->
+      <path d="M200 -28 L204 -10 L196 -10 Z" fill="url(#brass)"/>
+      <circle cx="200" cy="-2" r="10" fill="url(#brassBall)"/>
+      <rect x="192" y="6" width="16" height="10" rx="2" fill="url(#brass)"/>
+      <circle cx="44" cy="68" r="8" fill="url(#brassBall)"/>
+      <rect x="38" y="74" width="12" height="7" rx="2" fill="url(#brass)"/>
+      <circle cx="356" cy="68" r="8" fill="url(#brassBall)"/>
+      <rect x="350" y="74" width="12" height="7" rx="2" fill="url(#brass)"/>
+
+      <!-- Zifferblatt-Tür -->
+      <path d="M80 390 L80 175 A120 120 0 0 1 320 175 L320 390 Z" fill="#2b1308" stroke="url(#brass)" stroke-width="3"/>
+      <!-- Zifferblatt-Platte -->
+      <path id="dialPlate" d="M88 384 L88 175 A112 112 0 0 1 312 175 L312 384 Z" fill="url(#dialPaint)" stroke="#8c6a2e" stroke-width="1.5"/>
+      <!-- Mondfenster -->
+      <path d="M146 176 A54 54 0 0 1 254 176 Z" fill="url(#sky)" stroke="#8c6a2e" stroke-width="1.5"/>
+      <g fill="#f5dd96">
+        <circle cx="166" cy="160" r="1.2"/><circle cx="182" cy="138" r="0.9"/><circle cx="236" cy="150" r="1.3"/>
+        <circle cx="224" cy="134" r="0.8"/><circle cx="158" cy="146" r="0.7"/><circle cx="244" cy="166" r="0.9"/>
+        <circle cx="210" cy="128" r="0.7"/><circle cx="174" cy="168" r="0.6"/>
+      </g>
+      <!-- Ecken-Malereien (Rosen) -->
+      <g id="rose">
+        <circle cx="108" cy="364" r="9" fill="#a3343a"/>
+        <circle cx="105" cy="361" r="5" fill="#c9545a"/>
+        <circle cx="104" cy="360" r="2" fill="#e88b8f"/>
+        <path d="M114 356 q12 -4 16 -14 q-10 2 -16 14z M100 352 q-2 -12 4 -20 q4 10 -4 20z M118 370 q10 4 18 0 q-8 -8 -18 0z" fill="#5e7a3a"/>
+      </g>
+      <use href="#rose" transform="translate(400 0) scale(-1 1)"/>
+      <!-- Ziffernring -->
+      <g id="dial" transform="translate(200 280)">
+        <circle r="95" fill="none" stroke="#3b2a17" stroke-width="1.2"/>
+        <circle r="88" fill="none" stroke="#3b2a17" stroke-width="0.8"/>
+        <circle r="58" fill="none" stroke="#3b2a17" stroke-width="0.8"/>
+        <g id="ticks"></g>
+        <g id="numerals" fill="#24180c" font-family="Cormorant Garamond, Georgia, serif" font-weight="600" font-size="19" text-anchor="middle"></g>
+        <text y="38" text-anchor="middle" font-family="Cormorant Garamond, Georgia, serif" font-style="italic" font-size="11" fill="#5a4325" letter-spacing="1">Tempus fugit</text>
+        <!-- Sekunden-Hilfszifferblatt -->
+        <g transform="translate(0 -34)">
+          <circle r="17" fill="none" stroke="#3b2a17" stroke-width="0.8"/>
+          <circle r="13" fill="none" stroke="#3b2a17" stroke-width="0.5"/>
+          <g id="secTicks"></g>
+        </g>
+      </g>
+
+      <!-- Pendelfenster: Innenraum -->
+      <path d="M118 880 L118 520 A82 82 0 0 1 282 520 L282 880 Z" fill="url(#interior)"/>
+      <rect x="130" y="440" width="140" height="440" fill="#000" opacity=".25" filter="url(#soft)"/>
+    </svg>
+
+    <!-- Ebene 2: Zeiger und Mond (dynamisch) -->
+    <svg id="hands" viewBox="0 -30 400 1130" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <clipPath id="moonClip"><path d="M147 175 A53 53 0 0 1 253 175 Z"/></clipPath>
+        <linearGradient id="steel" x1="0" x2="1">
+          <stop offset="0" stop-color="#0f1420"/>
+          <stop offset=".5" stop-color="#2d3a55"/>
+          <stop offset="1" stop-color="#0f1420"/>
+        </linearGradient>
+        <radialGradient id="brassBall2" cx=".35" cy=".3" r=".75">
+          <stop offset="0" stop-color="#fff3c4"/>
+          <stop offset=".35" stop-color="#d9b25f"/>
+          <stop offset="1" stop-color="#5e4216"/>
+        </radialGradient>
+      </defs>
+      <g clip-path="url(#moonClip)">
+        <g id="moon" transform="translate(200 148)">
+          <circle r="19" fill="#2b3244"/>
+          <path id="moonLit" fill="#f4e7b4"/>
+          <circle r="19" fill="none" stroke="rgba(0,0,0,.25)" stroke-width="1"/>
+        </g>
+      </g>
+      <!-- Hügel am Mondfenster -->
+      <path d="M146 176 Q160 160 174 176 Z M226 176 Q240 160 254 176 Z" fill="#e7d7ae" stroke="#8c6a2e" stroke-width="1"/>
+
+      <g transform="translate(200 246)">
+        <g id="secHand">
+          <path d="M-0.7 5 L-0.5 -15 L0 -17 L0.5 -15 L0.7 5 Z" fill="#14100a"/>
+          <circle r="2.2" fill="#14100a"/>
+        </g>
+      </g>
+      <g transform="translate(200 280)">
+        <g id="hourHand" filter="drop-shadow(1px 2px 1.2px rgba(0,0,0,.35))">
+          <path fill="url(#steel)" fill-rule="evenodd"
+            d="M-2.4 12 L-2.4 -26 C-10 -28 -11 -40 -4.5 -44 C-2.5 -46 -1.6 -50 0 -57 C1.6 -50 2.5 -46 4.5 -44 C11 -40 10 -28 2.4 -26 L2.4 12 Z M0 -40 m-4 0 a4 4 0 1 0 8 0 a4 4 0 1 0 -8 0 Z"/>
+        </g>
+        <g id="minHand" filter="drop-shadow(1px 2px 1.2px rgba(0,0,0,.35))">
+          <path fill="url(#steel)" fill-rule="evenodd"
+            d="M-1.9 15 L-1.5 -58 C-6 -60 -6 -68 -1.3 -70 L0 -86 L1.3 -70 C6 -68 6 -60 1.5 -58 L1.9 15 Z M0 -64 m-2.4 0 a2.4 2.4 0 1 0 4.8 0 a2.4 2.4 0 1 0 -4.8 0 Z"/>
+        </g>
+        <circle r="5" fill="url(#brassBall2)"/>
+        <circle r="1.6" fill="#3a2a10"/>
+      </g>
+    </svg>
+
+    <!-- Ebene 3: Pendel (eigene Composite-Ebene, nur transformiert) -->
+    <div class="window">
+      <svg id="pendulum" viewBox="118 438 164 442" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <linearGradient id="rod" x1="0" x2="1">
+            <stop offset="0" stop-color="#5e4216"/>
+            <stop offset=".45" stop-color="#f0d58c"/>
+            <stop offset="1" stop-color="#6e4f1c"/>
+          </linearGradient>
+          <radialGradient id="bob" cx=".38" cy=".32" r=".8">
+            <stop offset="0" stop-color="#fff6d0"/>
+            <stop offset=".25" stop-color="#e8c675"/>
+            <stop offset=".7" stop-color="#a77a30"/>
+            <stop offset="1" stop-color="#4d3410"/>
+          </radialGradient>
+          <filter id="bobShadow" x="-50%" y="-50%" width="200%" height="200%">
+            <feDropShadow dx="0" dy="5" stdDeviation="5" flood-color="#000" flood-opacity=".6"/>
+          </filter>
+        </defs>
+        <g filter="url(#bobShadow)">
+          <rect x="197.5" y="380" width="5" height="430" fill="url(#rod)"/>
+          <circle cx="200" cy="820" r="36" fill="url(#bob)"/>
+          <circle cx="200" cy="820" r="27" fill="none" stroke="rgba(90,60,20,.45)" stroke-width="1.5"/>
+          <circle cx="200" cy="820" r="31" fill="none" stroke="rgba(255,240,200,.25)" stroke-width="1"/>
+          <rect x="196" y="852" width="8" height="10" rx="2" fill="url(#rod)"/>
+        </g>
+      </svg>
+    </div>
+
+    <!-- Ebene 4: Gewichte, Ketten, Glas (statisch, vorne) -->
+    <svg class="front" viewBox="0 -30 400 1130" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <linearGradient id="weight" x1="0" x2="1">
+          <stop offset="0" stop-color="#5a3f14"/>
+          <stop offset=".3" stop-color="#f2d68a"/>
+          <stop offset=".5" stop-color="#d0a24c"/>
+          <stop offset="1" stop-color="#4f370f"/>
+        </linearGradient>
+        <linearGradient id="glass" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stop-color="#fff" stop-opacity="0"/>
+          <stop offset=".42" stop-color="#fff" stop-opacity="0"/>
+          <stop offset=".5" stop-color="#fff" stop-opacity=".09"/>
+          <stop offset=".58" stop-color="#fff" stop-opacity="0"/>
+          <stop offset=".72" stop-color="#fff" stop-opacity="0"/>
+          <stop offset=".76" stop-color="#fff" stop-opacity=".05"/>
+          <stop offset=".8" stop-color="#fff" stop-opacity="0"/>
+        </linearGradient>
+        <linearGradient id="brassF" x1="0" x2="1">
+          <stop offset="0" stop-color="#7a5a22"/>
+          <stop offset=".35" stop-color="#f3d98f"/>
+          <stop offset=".55" stop-color="#c99a45"/>
+          <stop offset="1" stop-color="#6e4f1c"/>
+        </linearGradient>
+        <clipPath id="winClip"><path d="M118 880 L118 520 A82 82 0 0 1 282 520 L282 880 Z"/></clipPath>
+      </defs>
+      <g clip-path="url(#winClip)">
+        <g stroke="#c9a253" stroke-width="2.4" stroke-dasharray="3 2" fill="none">
+          <line x1="150" y1="420" x2="150" y2="566"/>
+          <line x1="200" y1="420" x2="200" y2="536"/>
+          <line x1="250" y1="420" x2="250" y2="586"/>
+        </g>
+        <g id="weights">
+          <g transform="translate(150 566)">
+            <path d="M-3 0 h6 v8 h-6z" fill="#8a6528"/>
+            <rect x="-14" y="8" width="28" height="122" rx="3" fill="url(#weight)"/>
+            <rect x="-15" y="8" width="30" height="6" rx="2" fill="url(#weight)"/>
+            <rect x="-15" y="124" width="30" height="6" rx="2" fill="url(#weight)"/>
+          </g>
+          <g transform="translate(200 536)">
+            <path d="M-3 0 h6 v8 h-6z" fill="#8a6528"/>
+            <rect x="-14" y="8" width="28" height="122" rx="3" fill="url(#weight)"/>
+            <rect x="-15" y="8" width="30" height="6" rx="2" fill="url(#weight)"/>
+            <rect x="-15" y="124" width="30" height="6" rx="2" fill="url(#weight)"/>
+          </g>
+          <g transform="translate(250 586)">
+            <path d="M-3 0 h6 v8 h-6z" fill="#8a6528"/>
+            <rect x="-14" y="8" width="28" height="122" rx="3" fill="url(#weight)"/>
+            <rect x="-15" y="8" width="30" height="6" rx="2" fill="url(#weight)"/>
+            <rect x="-15" y="124" width="30" height="6" rx="2" fill="url(#weight)"/>
+          </g>
+        </g>
+        <rect x="118" y="430" width="164" height="460" fill="url(#glass)"/>
+        <!-- Lichtschein der Lampe auf dem Glas -->
+        <ellipse cx="160" cy="560" rx="40" ry="140" fill="#ffe7b0" opacity=".035"/>
+      </g>
+      <path d="M118 880 L118 520 A82 82 0 0 1 282 520 L282 880 Z" fill="none" stroke="url(#brassF)" stroke-width="3"/>
+      <!-- Glas über dem Zifferblatt -->
+      <path d="M88 384 L88 175 A112 112 0 0 1 312 175 L312 384 Z" fill="url(#glass)"/>
+      <!-- Schlüsselloch der Tür -->
+      <path d="M288 690 a3 3 0 1 1 0.01 0 M287 692 h2 l1 7 h-4 z" fill="#1a0b04" stroke="#c9a253" stroke-width=".6"/>
+    </svg>
+  </div>
+</div>
+
+<div class="time-sr" id="timeText" aria-live="off"></div>
+
+<div class="start" id="start" role="button" tabindex="0" aria-label="Uhr starten">
+  <div class="start-card">
+    <h1>Die Standuhr</h1>
+    <p>Antippen, um die Uhr aufzuziehen – dann hörst du das Tick-Tack und den Stundenschlag.</p>
+    <button class="btn" type="button" id="startBtn">Aufziehen</button>
+  </div>
+</div>
+
+<button class="gear" id="gear" type="button" aria-label="Einstellungen" aria-expanded="false" aria-controls="panel">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h0a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h0a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v0a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+</button>
+
+<div class="panel" id="panel" hidden>
+  <h2>Einstellungen</h2>
+  <label class="row"><span>Ton</span><span class="switch"><input type="checkbox" id="optSound" checked><span></span></span></label>
+  <label class="row"><span>Ticken</span><input type="range" id="optTick" min="0" max="1" step="0.01" value="0.6"></label>
+  <label class="row"><span>Schlagwerk</span><input type="range" id="optChime" min="0" max="1" step="0.01" value="0.8"></label>
+  <label class="row"><span>Westminster-Melodie<small>jede Viertelstunde</small></span><span class="switch"><input type="checkbox" id="optWest"><span></span></span></label>
+  <label class="row"><span>Halbstunden-Schlag<small>ein Schlag um halb</small></span><span class="switch"><input type="checkbox" id="optHalf"><span></span></span></label>
+  <label class="row"><span>Nachtruhe<small>22–7 Uhr kein Schlag</small></span><span class="switch"><input type="checkbox" id="optNight"><span></span></span></label>
+  <div class="actions">
+    <button type="button" id="testStrike">Stundenschlag hören</button>
+    <button type="button" id="fullscreen">Vollbild</button>
+  </div>
+</div>
+
+<script>
+(() => {
+  "use strict";
+  const NS = "http://www.w3.org/2000/svg";
+  const $ = (id) => document.getElementById(id);
+  const el = (name, attrs, parent) => {
+    const n = document.createElementNS(NS, name);
+    for (const k in attrs) n.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(n);
+    return n;
+  };
+
+  /* ---------- Zifferblatt aufbauen ---------- */
+  const ticks = $("ticks");
+  for (let i = 0; i < 60; i++) {
+    const big = i % 5 === 0;
+    el("line", {
+      x1: 0, y1: -95, x2: 0, y2: big ? -86 : -88.5,
+      stroke: "#2a1d0e", "stroke-width": big ? 2 : 0.9,
+      transform: `rotate(${i * 6})`
+    }, ticks);
+    if (big) el("circle", { cx: 0, cy: -91.5, r: 1.6, fill: "#2a1d0e", transform: `rotate(${i * 6})` }, ticks);
+  }
+  const ROMAN = ["XII","I","II","III","IIII","V","VI","VII","VIII","IX","X","XI"];
+  const nums = $("numerals");
+  ROMAN.forEach((r, i) => {
+    const t = el("text", { transform: `rotate(${i * 30}) translate(0 -66)`, "dominant-baseline": "central" }, nums);
+    t.textContent = r;
+  });
+  const secTicks = $("secTicks");
+  for (let i = 0; i < 60; i++) {
+    const big = i % 15 === 0;
+    el("line", { x1: 0, y1: -17, x2: 0, y2: big ? -12 : (i % 5 === 0 ? -13.5 : -15.5), stroke: "#2a1d0e",
+      "stroke-width": big ? 0.9 : 0.4, transform: `rotate(${i * 6})` }, secTicks);
+  }
+
+  /* ---------- Einstellungen ---------- */
+  const defaults = { sound: true, tick: 0.6, chime: 0.8, west: false, half: false, night: false };
+  let opts = { ...defaults };
+  try { Object.assign(opts, JSON.parse(localStorage.getItem("standuhr") || "{}")); } catch (e) {}
+  const save = () => { try { localStorage.setItem("standuhr", JSON.stringify(opts)); } catch (e) {} };
+  const bind = (id, key, prop) => {
+    const input = $(id);
+    input[prop] = opts[key];
+    input.addEventListener("input", () => {
+      opts[key] = prop === "checked" ? input.checked : parseFloat(input.value);
+      save(); applyVolumes();
+    });
+  };
+  bind("optSound", "sound", "checked");
+  bind("optTick", "tick", "value");
+  bind("optChime", "chime", "value");
+  bind("optWest", "west", "checked");
+  bind("optHalf", "half", "checked");
+  bind("optNight", "night", "checked");
+
+  /* ---------- Audio ---------- */
+  let ctx = null, master, tickBus, chimeBus, noise;
+
+  function makeImpulse(seconds, decay) {
+    const len = Math.floor(ctx.sampleRate * seconds);
+    const buf = ctx.createBuffer(2, len, ctx.sampleRate);
+    for (let c = 0; c < 2; c++) {
+      const d = buf.getChannelData(c);
+      for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, decay);
+    }
+    return buf;
+  }
+
+  function initAudio() {
+    if (ctx) return;
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    ctx = new AC();
+    master = ctx.createGain();
+    const comp = ctx.createDynamicsCompressor();
+    comp.threshold.value = -10; comp.ratio.value = 4;
+    master.connect(comp).connect(ctx.destination);
+
+    // Raumhall (Wohnzimmer / Flur)
+    const verb = ctx.createConvolver();
+    verb.buffer = makeImpulse(2.6, 3.2);
+    const verbGain = ctx.createGain(); verbGain.gain.value = 0.35;
+    verb.connect(verbGain).connect(master);
+
+    tickBus = ctx.createGain(); chimeBus = ctx.createGain();
+    const tickSend = ctx.createGain(); tickSend.gain.value = 0.5;
+    const chimeSend = ctx.createGain(); chimeSend.gain.value = 0.8;
+    tickBus.connect(master); tickBus.connect(tickSend).connect(verb);
+    chimeBus.connect(master); chimeBus.connect(chimeSend).connect(verb);
+
+    noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
+    const nd = noise.getChannelData(0);
+    for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
+
+    applyVolumes();
+  }
+
+  function applyVolumes() {
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    master.gain.setTargetAtTime(opts.sound ? 1 : 0, t, 0.03);
+    tickBus.gain.setTargetAtTime(opts.tick * 0.9, t, 0.03);
+    chimeBus.gain.setTargetAtTime(opts.chime * 0.55, t, 0.03);
+  }
+
+  function env(g, t, peak, decay) {
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(peak, t + 0.0015);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + decay);
+  }
+
+  function noiseBurst(t, type, freq, q, peak, decay, dest) {
+    const src = ctx.createBufferSource(); src.buffer = noise;
+    src.playbackRate.value = 0.8 + Math.random() * 0.4;
+    const f = ctx.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = q;
+    const g = ctx.createGain(); env(g, t, peak, decay);
+    src.connect(f).connect(g).connect(dest);
+    src.start(t, Math.random() * 0.5); src.stop(t + decay + 0.05);
+  }
+
+  function tone(t, freq, peak, decay, dest, type = "sine") {
+    const o = ctx.createOscillator(); o.type = type; o.frequency.value = freq;
+    const g = ctx.createGain(); env(g, t, peak, decay);
+    o.connect(g).connect(dest);
+    o.start(t); o.stop(t + decay + 0.05);
+  }
+
+  // Ein langsames, hölzernes Tick bzw. Tack
+  function playTick(t, tock) {
+    const k = tock ? 0.86 : 1;
+    const v = 0.9 + Math.random() * 0.1;
+    noiseBurst(t, "bandpass", 3200 * k, 3.5, 0.9 * v, 0.03, tickBus);            // metallischer Klick
+    noiseBurst(t + 0.004, "bandpass", 1350 * k, 6, 0.55 * v, 0.07, tickBus);      // Ankerrad
+    noiseBurst(t, "lowpass", 500 * k, 1, 0.35 * v, 0.09, tickBus);                // Gehäuse-Resonanz
+    tone(t, 2150 * k, 0.07 * v, 0.045, tickBus, "triangle");
+    tone(t + 0.002, 165 * k, 0.22 * v, 0.08, tickBus);
+  }
+
+  // Tonfeder / Gong-Schlag
+  const PARTIALS = [ // [Frequenz-Verhältnis, Lautstärke, Abklingzeit s]
+    [1, 1, 6.5], [1.004, 0.45, 6.0], [2.0, 0.12, 3.0], [2.76, 0.42, 3.4],
+    [4.1, 0.08, 1.8], [5.40, 0.2, 1.4], [8.93, 0.07, 0.6]
+  ];
+  function playGong(t, freq, level = 1, length = 1) {
+    for (const [r, a, d] of PARTIALS) tone(t, freq * r, a * level * 0.5, d * length, chimeBus);
+    noiseBurst(t, "bandpass", freq * 6, 1.2, 0.18 * level, 0.03, chimeBus);       // Hammeranschlag
+  }
+
+  const NOTE = { B3: 246.94, E4: 329.63, Fs4: 369.99, Gs4: 415.30 };
+  const SETS = [
+    ["Gs4","Fs4","E4","B3"],
+    ["E4","Gs4","Fs4","B3"],
+    ["E4","Fs4","Gs4","E4"],
+    ["Gs4","E4","Fs4","B3"],
+    ["B3","Fs4","Gs4","E4"],
+  ];
+  const QUARTERS = { 15: [0], 30: [1, 2], 45: [3, 4, 0], 0: [1, 2, 3, 4] };
+  const HOUR_FREQ = 164.81; // E3
+  const BEAT = 0.78;
+
+  // spielt eine Westminster-Viertelstunde, gibt die Dauer zurück
+  function playQuarter(t, minute) {
+    const sets = QUARTERS[minute];
+    let x = t;
+    sets.forEach((si, n) => {
+      SETS[si].forEach((note, i) => {
+        const last = i === 3;
+        playGong(x, NOTE[note], 0.7, last ? 0.9 : 0.6);
+        x += last ? BEAT * 2 : BEAT;
+      });
+    });
+    return x - t;
+  }
+
+  function playHours(t, hours) {
+    for (let i = 0; i < hours; i++) playGong(t + i * 2.1, HOUR_FREQ, 1.15, 1.1);
+  }
+
+  function nightQuiet(h) { return opts.night && (h >= 22 || h < 7); }
+
+  function strikeFor(date, t) {
+    const m = date.getMinutes(), h = date.getHours();
+    if (nightQuiet(h)) return;
+    const hours = (h % 12) || 12;
+    if (opts.west && m % 15 === 0) {
+      const dur = playQuarter(t, m);
+      if (m === 0) playHours(t + dur + 1.0, hours);
+    } else if (m === 0) {
+      playHours(t, hours);
+    } else if (m === 30 && opts.half) {
+      playGong(t, HOUR_FREQ, 0.9, 1);
+    }
+  }
+
+  // Ticks rund um die echte Uhrzeit vorplanen
+  let lastScheduled = 0;
+  function scheduler() {
+    if (!ctx || ctx.state !== "running") return;
+    const now = Date.now();
+    const nowSec = Math.floor(now / 1000);
+    if (nowSec - lastScheduled > 2) lastScheduled = nowSec;
+    const horizon = (now + 1200) / 1000;
+    for (let s = lastScheduled + 1; s <= horizon; s++) {
+      const when = ctx.currentTime + (s * 1000 - now) / 1000;
+      if (when >= ctx.currentTime - 0.02) {
+        const t = Math.max(when, ctx.currentTime);
+        playTick(t, s % 2 === 1);
+        const d = new Date(s * 1000);
+        if (d.getSeconds() === 0) strikeFor(d, t);
+      }
+      lastScheduled = s;
+    }
+  }
+  setInterval(scheduler, 200);
+
+  /* ---------- Darstellung ---------- */
+  const pend = $("pendulum");
+  const hourHand = $("hourHand"), minHand = $("minHand"), secHand = $("secHand");
+  const moonLit = $("moonLit");
+  const AMP = 5.2; // Grad
+  let lastSec = -1, lastMoonDay = -1;
+
+  function moonPath(p, r = 19) {
+    // p: 0 = Neumond, 0.5 = Vollmond
+    const rx = Math.abs(Math.cos(2 * Math.PI * p)) * r;
+    const waxing = p < 0.5;
+    const outerSweep = waxing ? 1 : 0;
+    const crescent = p < 0.25 || p > 0.75;
+    const innerSweep = waxing ? (crescent ? 0 : 1) : (crescent ? 1 : 0);
+    return `M0 ${-r} A${r} ${r} 0 0 ${outerSweep} 0 ${r} A${rx.toFixed(2)} ${r} 0 0 ${innerSweep} 0 ${-r} Z`;
+  }
+  function moonPhase(d) {
+    const ref = Date.UTC(2000, 0, 6, 18, 14);
+    const syn = 29.530588853;
+    const days = (d.getTime() - ref) / 86400000;
+    return ((days % syn) + syn) % syn / syn;
+  }
+
+  function frame() {
+    const now = Date.now();
+    const t = now / 1000;
+    pend.style.transform = `rotate(${(AMP * Math.cos(Math.PI * t)).toFixed(3)}deg)`;
+
+    const sec = Math.floor(t);
+    if (sec !== lastSec) {
+      lastSec = sec;
+      const d = new Date(now);
+      const s = d.getSeconds(), m = d.getMinutes(), h = d.getHours();
+      secHand.setAttribute("transform", `rotate(${s * 6})`);
+      minHand.setAttribute("transform", `rotate(${(m + s / 60) * 6})`);
+      hourHand.setAttribute("transform", `rotate(${((h % 12) + m / 60) * 30})`);
+      if (d.getDate() !== lastMoonDay || m === 0) {
+        lastMoonDay = d.getDate();
+        moonLit.setAttribute("d", moonPath(moonPhase(d)));
+      }
+      $("timeText").textContent = d.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
+    }
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+
+  /* ---------- Start, Wake-Lock, Bedienung ---------- */
+  let wakeLock = null;
+  async function keepAwake() {
+    try {
+      if ("wakeLock" in navigator && document.visibilityState === "visible") {
+        wakeLock = await navigator.wakeLock.request("screen");
+      }
+    } catch (e) {}
+  }
+
+  const start = $("start");
+  function begin() {
+    initAudio();
+    if (ctx && ctx.state !== "running") ctx.resume();
+    lastScheduled = Math.floor(Date.now() / 1000);
+    start.classList.add("hidden");
+    keepAwake();
+    poke();
+  }
+  start.addEventListener("click", begin);
+  start.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); begin(); } });
+
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") {
+      if (ctx && ctx.state !== "running") ctx.resume();
+      if (!start.classList.contains("hidden")) return;
+      keepAwake();
+    }
+  });
+
+  const gear = $("gear"), panel = $("panel");
+  function togglePanel(open) {
+    const o = open ?? panel.hidden;
+    panel.hidden = !o;
+    gear.setAttribute("aria-expanded", String(o));
+  }
+  gear.addEventListener("click", (e) => { e.stopPropagation(); togglePanel(); });
+  document.addEventListener("click", (e) => {
+    if (!panel.hidden && !panel.contains(e.target) && e.target !== gear) togglePanel(false);
+  });
+
+  $("testStrike").addEventListener("click", () => {
+    initAudio();
+    if (ctx.state !== "running") ctx.resume();
+    const h = (new Date().getHours() % 12) || 12;
+    const t = ctx.currentTime + 0.1;
+    if (opts.west) playHours(t + playQuarter(t, 0) + 1.0, h);
+    else playHours(t, h);
+  });
+
+  $("fullscreen").addEventListener("click", () => {
+    const d = document;
+    if (d.fullscreenElement) d.exitFullscreen?.();
+    else d.documentElement.requestFullscreen?.().catch(() => {});
+  });
+
+  // Bedienelemente nach einer Weile ausblenden
+  let idleTimer;
+  function poke() {
+    document.body.classList.remove("idle");
+    clearTimeout(idleTimer);
+    idleTimer = setTimeout(() => { if (panel.hidden) document.body.classList.add("idle"); }, 4000);
+  }
+  ["pointermove", "pointerdown", "keydown"].forEach((ev) => document.addEventListener(ev, poke));
+})();
+</script>
+</body>
+</html>
